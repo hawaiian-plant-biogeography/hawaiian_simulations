@@ -16,9 +16,13 @@
 # Initial Setup #
 #################
 
-if (!exists("s_idx")) s_idx = 9       # 9999
-if (!exists("exp_path")) exp_path = "./experiment1/"
-analysis_type = v("sim","inf")[2]
+if (!exists("s_idx"))      s_idx      = 0       # 9999
+if (!exists("exp_path"))   exp_path   = "./experiment1/"
+if (!exists("model_type")) model_type = v("M0","M1")[2]
+if (!exists("sim_type"))   sim_type   = v("young","old")[2]
+analysis_type = "inf"
+
+print("Inference for replicate " + s_idx + " of " + sim_type + " under " + model_type)
 
 # load core model
 source("scripts/rev_scripts/model.Rev")
@@ -40,7 +44,9 @@ analysis = "sim_" + s_idx
 ################
 
 # reading tree
-tree_fp      = exp_path + "sim_data/sample" + s_idx + ".tre"
+input_fp     = "./input/" + sim_type + "/"
+output_fp    = "./output/" + model_type + "_" + sim_type + "/"
+tree_fp      = input_fp + "sample" + s_idx + ".tre"
 phy          = readTrees(file=tree_fp)[1]
 #phy.rescale( 15.0 / phy.rootAge() )
 tree_height  = phy.rootAge()
@@ -48,15 +54,19 @@ taxa         = phy.taxa()
 num_taxa     = taxa.size()
 num_branches = 2 * num_taxa - 2
 
+print("input_fp = ", input_fp)
+print("output_fp = ", output_fp)
 print("num_taxa = ", num_taxa)
 
 # reading molecular data
-mol_fp    = exp_path + "sim_data/" + "sample" + s_idx + ".sequences.nex"
+#mol_fp    = exp_path + "sim_data/" + "sample" + s_idx + ".sequences.nex"
+mol_fp    = input_fp + "sample" + s_idx + ".sequences.nex"
 dat_mol   = readDiscreteCharacterData(mol_fp)
 num_sites = dat_mol.nchar()
 
 # reading range data
-bg_fp = exp_path + "sim_data/" + "sample" + s_idx + ".data.tsv"
+#bg_fp = exp_path + "sim_data/" + "sample" + s_idx + ".data.tsv"
+bg_fp = input_fp + "sample" + s_idx + ".data.tsv"
 max_range_size = 4
 num_regions    = 7
 num_states     = 0
@@ -70,7 +80,8 @@ dat_nn <- readCharacterDataDelimited( bg_fp,
 dat_nn.show()
 
 # reading true ages
-age_fp = exp_path + "sim_data/" + "sample" + s_idx + ".stat.tsv"
+#age_fp = exp_path + "sim_data/" + "sample" + s_idx + ".stat.tsv"
+age_fp = input_fp + "sample" + s_idx + ".stat.tsv"
 dat_age = readDataDelimitedFile(age_fp, delimiter="\t", header=true)
 root_age_true = dat_age[1][1]
 ingroup_age_true = dat_age[1][2]
@@ -88,7 +99,9 @@ outgroup_region     <- 7
 outgroup_birth_rate <- rho_w * m_w[1][1][outgroup_region]
 outgroup_death_rate <- rho_e * m_e[1][1][outgroup_region]
 n_expected_outgroup_taxa <- 2 * exp((outgroup_birth_rate - outgroup_death_rate) * tree_height)
-rho_outgroup <- Probability(1.0 / n_expected_outgroup_taxa)
+print(n_expected_outgroup_taxa)
+#rho_outgroup <- Probability(1.0 / n_expected_outgroup_taxa)
+rho_outgroup <- Probability(1.0 / 250)
 
 # rho sample
 for (i in 1:num_states) {
@@ -162,7 +175,7 @@ for (i in 1:(num_timeslices-1)) {
 }
 
 if (true) {
-    rho_e.setValue(0.50)
+    rho_e.setValue(0.10)
     rho_w.setValue(0.20)
     rho_b.setValue(1.00)
     rho_d.setValue(0.01)
@@ -210,27 +223,48 @@ if (false) {
 # sigma_b[1].setValue(1.0)
 # sigma_b[2].setValue(0.0)
 
-# set up Tensorphylo SSE model
 condition="survival"
-timetree ~ dnGLHBDSP( rootAge          = root_age,
-                          lambda       = lambda,
-                          mu           = mu,
-                          eta          = Q,
-                          omega        = omega,
-                          pi           = pi_bg,
-                          lambdaTimes  = times_fwd,
-                          muTimes      = times_fwd,
-                          etaTimes     = times_fwd,
-                          omegaTimes   = times_fwd,
-                          rho          = rho_sample,
-                          rhoTimes     = rho_times,
-                          condition    = condition,
-                          taxa         = taxa,
-                          nStates      = num_states,
-                          nProc        = n_proc,
-                          absTol       = 1e-7,
-                          relTol       = 1e-7,
-                          maxDenseSteps = 5e3)
+
+# set up Tensorphylo SSE model
+if (model_type == "M0") {
+    print("Configuring model_type == \"M0\"")
+    timetree ~ dnGLHBDSP( rootAge          = root_age,
+                              lambda       = lambda[1],
+                              mu           = mu[1],
+                              eta          = Q[1],
+                              omega        = omega[1],
+                              pi           = pi_bg,
+                              rho          = rho_sample,
+                              rhoTimes     = rho_times,
+                              condition    = condition,
+                              taxa         = taxa,
+                              nStates      = num_states,
+                              nProc        = n_proc,
+                              absTol       = 1e-7,
+                              relTol       = 1e-7,
+                              maxDenseSteps = 5e3)
+} else if (model_type == "M1") {
+    print("Configuring model_type == \"M1\"")
+    timetree ~ dnGLHBDSP( rootAge          = root_age,
+                              lambda       = lambda,
+                              mu           = mu,
+                              eta          = Q,
+                              omega        = omega,
+                              pi           = pi_bg,
+                              lambdaTimes  = times_fwd,
+                              muTimes      = times_fwd,
+                              etaTimes     = times_fwd,
+                              omegaTimes   = times_fwd,
+                              rho          = rho_sample,
+                              rhoTimes     = rho_times,
+                              condition    = condition,
+                              taxa         = taxa,
+                              nStates      = num_states,
+                              nProc        = n_proc,
+                              absTol       = 1e-7,
+                              relTol       = 1e-7,
+                              maxDenseSteps = 5e3)
+}
 
 
 # molecular model
@@ -248,7 +282,8 @@ seq ~ dnPhyloCTMC(tree=timetree,
                   nSites=2000,type="DNA")
 
 # clamping data
-timetree.clamp(phy)
+#timetree.clamp(phy)
+timetree.setValue(phy)
 timetree.clampCharData(dat_nn)
 seq.clamp(dat_mol)
 
@@ -290,52 +325,71 @@ moves.append( mvScale(rho_e, weight=5) )
 moves.append( mvScale(rho_w, weight=5) )
 moves.append( mvScale(rho_b, weight=5) )
 
-for (i in 1:sigma_e.size()) {
-    moves.append( mvScale(sigma_e[i], weight=2) )
-    moves.append( mvScale(sigma_w[i], weight=2) )
-    moves.append( mvSlide(sigma_e[i], weight=2) )
-    moves.append( mvSlide(sigma_w[i], weight=2) )
-    if (use_rj) {
-        moves.append( mvRJSwitch(sigma_e[i], weight=3) )
-        moves.append( mvRJSwitch(sigma_w[i], weight=3) )
-        use_sigma_e[i] := ifelse(sigma_e[i] == 0.0, 0, 1)
-        use_sigma_w[i] := ifelse(sigma_w[i] == 0.0, 0, 1)
+if (model_type == "M0") {
+    for (i in 1:sigma_e.size()) {
+        sigma_e[i].setValue(0.0)
+        sigma_w[i].setValue(0.0)
     }
-}
-for (i in 1:sigma_d.size()) {
-    moves.append( mvScale(sigma_d[i], weight=2) )
-    moves.append( mvScale(sigma_b[i], weight=2) )
-    moves.append( mvSlide(sigma_d[i], weight=2) )
-    moves.append( mvSlide(sigma_b[i], weight=2) )
-    if (use_rj) {
-        moves.append( mvRJSwitch(sigma_d[i], weight=3) )
-        moves.append( mvRJSwitch(sigma_b[i], weight=3) )
-        use_sigma_d[i] := ifelse(sigma_d[i] == 0.0, 0, 1)
-        use_sigma_b[i] := ifelse(sigma_b[i] == 0.0, 0, 1)
+    for (i in 1:sigma_d.size()) {
+        sigma_d[i].setValue(0.0)
+        sigma_b[i].setValue(0.0)
     }
-}
-for (i in 1:phi_e.size()) {
-    moves.append( mvScale(phi_e[i], weight=2) )
-    moves.append( mvScale(phi_w[i], weight=2) )
-    moves.append( mvSlide(phi_e[i], weight=2) )
-    moves.append( mvSlide(phi_w[i], weight=2) )
-    if (use_rj) {
-        moves.append( mvRJSwitch(phi_e[i], weight=3) )
-        moves.append( mvRJSwitch(phi_w[i], weight=3) )
-        use_phi_e[i] := ifelse(phi_e[i] == 0.0, 0, 1)
-        use_phi_w[i] := ifelse(phi_w[i] == 0.0, 0, 1)
+    for (i in 1:phi_e.size()) {
+        phi_e[i].setValue(0.0)
+        phi_w[i].setValue(0.0)
     }
-}
-for (i in 1:phi_d.size()) {
-    moves.append( mvScale(phi_d[i], weight=2) )
-    moves.append( mvScale(phi_b[i], weight=2) )
-    moves.append( mvSlide(phi_d[i], weight=2) )
-    moves.append( mvSlide(phi_b[i], weight=2) )   
-    if (use_rj) {
-        moves.append( mvRJSwitch(phi_d[i], weight=3) )
-        moves.append( mvRJSwitch(phi_b[i], weight=3) )
-        use_phi_d[i] := ifelse(phi_d[i] == 0.0, 0, 1)
-        use_phi_b[i] := ifelse(phi_b[i] == 0.0, 0, 1)
+    for (i in 1:phi_d.size()) {
+        phi_d[i].setValue(0.0)
+        phi_b[i].setValue(0.0)
+    }
+} else if (model_type == "M1") {
+    for (i in 1:sigma_e.size()) {
+        moves.append( mvScale(sigma_e[i], weight=2) )
+        moves.append( mvScale(sigma_w[i], weight=2) )
+        moves.append( mvSlide(sigma_e[i], weight=2) )
+        moves.append( mvSlide(sigma_w[i], weight=2) )
+        if (use_rj) {
+            moves.append( mvRJSwitch(sigma_e[i], weight=3) )
+            moves.append( mvRJSwitch(sigma_w[i], weight=3) )
+            use_sigma_e[i] := ifelse(sigma_e[i] == 0.0, 0, 1)
+            use_sigma_w[i] := ifelse(sigma_w[i] == 0.0, 0, 1)
+        }
+    }
+    for (i in 1:sigma_d.size()) {
+        moves.append( mvScale(sigma_d[i], weight=2) )
+        moves.append( mvScale(sigma_b[i], weight=2) )
+        moves.append( mvSlide(sigma_d[i], weight=2) )
+        moves.append( mvSlide(sigma_b[i], weight=2) )
+        if (use_rj) {
+            moves.append( mvRJSwitch(sigma_d[i], weight=3) )
+            moves.append( mvRJSwitch(sigma_b[i], weight=3) )
+            use_sigma_d[i] := ifelse(sigma_d[i] == 0.0, 0, 1)
+            use_sigma_b[i] := ifelse(sigma_b[i] == 0.0, 0, 1)
+        }
+    }
+    for (i in 1:phi_e.size()) {
+        moves.append( mvScale(phi_e[i], weight=2) )
+        moves.append( mvScale(phi_w[i], weight=2) )
+        moves.append( mvSlide(phi_e[i], weight=2) )
+        moves.append( mvSlide(phi_w[i], weight=2) )
+        if (use_rj) {
+            moves.append( mvRJSwitch(phi_e[i], weight=3) )
+            moves.append( mvRJSwitch(phi_w[i], weight=3) )
+            use_phi_e[i] := ifelse(phi_e[i] == 0.0, 0, 1)
+            use_phi_w[i] := ifelse(phi_w[i] == 0.0, 0, 1)
+        }
+    }
+    for (i in 1:phi_d.size()) {
+        moves.append( mvScale(phi_d[i], weight=2) )
+        moves.append( mvScale(phi_b[i], weight=2) )
+        moves.append( mvSlide(phi_d[i], weight=2) )
+        moves.append( mvSlide(phi_b[i], weight=2) )   
+        if (use_rj) {
+            moves.append( mvRJSwitch(phi_d[i], weight=3) )
+            moves.append( mvRJSwitch(phi_b[i], weight=3) )
+            use_phi_d[i] := ifelse(phi_d[i] == 0.0, 0, 1)
+            use_phi_b[i] := ifelse(phi_b[i] == 0.0, 0, 1)
+        }
     }
 }
 
@@ -370,7 +424,6 @@ up_down_mol_rate.addVariable(mu_mol_branch, up=true)
 up_down_mol_rate.addVariable(mu_mol_base,   up=true)
 moves.append(up_down_mol_rate)
 
-# MJL: this seems to cause a bug, working to fix w/ Mike May
 rate_age_proposal = mvRateAgeProposal(timetree, weight=20, alpha=5)
 rate_age_proposal.addRates(mu_mol_branch)
 moves.append(rate_age_proposal)
@@ -382,11 +435,11 @@ monitors = VectorMonitors()
 # screen monitor, so you don't get bored
 monitors.append( mnScreen(root_age, printgen=print_gen) )
 # file monitor for all simple model variables
-monitors.append( mnModel(printgen=print_gen, file="output/" + analysis + ".model.txt") )
+monitors.append( mnModel(printgen=print_gen, file=output_fp + analysis + ".model.txt") )
 # file monitor for tree
-monitors.append( mnFile(timetree, printgen=print_gen, file="output/" + analysis + ".tre") )
+monitors.append( mnFile(timetree, printgen=print_gen, file=output_fp + analysis + ".tre") )
 # file monitor for molecular model
-monitors.append( mnFile(mu_mol_base, mu_mol_branch, root_age, printgen=print_gen, file="output/" + analysis + ".mol.txt") )
+monitors.append( mnFile(mu_mol_base, mu_mol_branch, root_age, printgen=print_gen, file=output_fp + analysis + ".mol.txt") )
 # file monitor for biogeographic model
 #for (k in 1:num_times) {
 #    bg_mon_filename = "output/" + analysis + ".time" + k + ".bg.txt"

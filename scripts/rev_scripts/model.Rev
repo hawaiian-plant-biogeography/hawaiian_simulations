@@ -19,18 +19,20 @@ loadPlugin("TensorPhylo", "/tensorphylo/build/installer/lib")
 if (!exists("s_idx")) s_idx = 1
 
 # settings
-if (!exists("use_rj")) use_rj = false
+if (!exists("use_rj"))        use_rj        = false
 if (!exists("analysis_type")) analysis_type = v("sim","inf")[1]
+#if (!exists("model_type"))    model_type    = v("M0","M1")[2]
+#if (!exists("sim_type"))      sim_type      = v("young","old")[1]
 
 # setting up paths
-if (!exists("exp_path")) exp_path                 = "experiment1/"
-if (!exists("geo_path")) geo_path                 = v("realistic_paleogeo/","present_only_geo/")[1]
-if (!exists("features_path")) features_path       = exp_path + geo_path + "feature_summary.csv"
-if (!exists("times_path")) times_path             = exp_path + geo_path + "age_summary.csv"
-if (!exists("pj_scripts_dir")) pj_scripts_dir     = exp_path + "pj_scripts/"
+if (!exists("exp_path")) exp_path                       = "experiment1/"
+if (!exists("geo_path")) geo_path                       = v("realistic_paleogeo/","present_only_geo/")[1]
+if (!exists("features_path")) features_path             = exp_path + geo_path + "feature_summary.csv"
+if (!exists("times_path")) times_path                   = exp_path + geo_path + "age_summary.csv"
+if (!exists("pj_scripts_dir")) pj_scripts_dir           = exp_path + "pj_scripts/"
 if (!exists("pj_scripts_py_dir")) pj_scripts_py_dir     = exp_path + "pj_scripts_generated_in_py/"
-if (!exists("model_truth_dir")) model_truth_dir   = exp_path + "model_truth/"
-if (!exists("geosse_rates_dir")) geosse_rates_dir = exp_path + "geosse_rates_for_pj_scripts/"
+if (!exists("model_truth_dir")) model_truth_dir         = exp_path + "model_truth/"
+if (!exists("geosse_rates_dir")) geosse_rates_dir       = exp_path + "geosse_rates_for_pj_scripts/"
 
 # setting up FIG model quantities we may need to tweak
 #
@@ -152,7 +154,11 @@ if (use_rj) {
 } else {
     rj_prob <- 0.0
 }
-rj_symm_base = dnRJMixture(0.0, dnNorm(0,1), p=rj_prob)
+if (use_rj) {
+    rj_symm_base = dnRJMixture(0.0, dnNorm(0,1), p=rj_prob)
+} else {
+    rj_symm_base = dnNorm(0,1)
+}
 #rj_neg_base = dnRJMixture(0.0, dnUniform(-4,0), p=rj_prob)
 #rj_pos_base = dnRJMixture(0.0, dnUniform(0,4), p=rj_prob)
 
